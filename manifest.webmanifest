@@ -1,0 +1,14 @@
+{
+  "name": "Hologram AR",
+  "short_name": "Hologram",
+  "description": "Turn 3D models and pictures into a glowing dotted hologram and place it in AR.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#02060a",
+  "theme_color": "#02060a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

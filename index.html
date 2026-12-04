@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Hologram AR</title>
+  <meta name="description" content="Turn 3D models and pictures into a glowing dotted hologram and place it in AR.">
+  <meta name="theme-color" content="#02060a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- everything inside #ui also stays visible in AR (WebXR DOM overlay) -->
+  <div id="ui">
+    <header class="top">
+      <div class="brand"><span class="logo"></span>Hologram&nbsp;AR</div>
+      <button id="arBtn" class="ar-btn" title="View in AR">AR</button>
+    </header>
+
+    <div id="arHint" class="hint" hidden>Move your phone slowly to find the floor, then tap to place the hologram</div>
+    <div id="empty" class="hint empty">Tap <b>＋ Add</b> to load a .glb model or a picture</div>
+
+    <div id="start" class="start" hidden>
+      <div class="card">
+        <div class="big-logo"></div>
+        <h1>Hologram AR</h1>
+        <p>Opens your camera, then tap the floor to place the hologram. It stays fixed there while you move around.</p>
+        <button id="startArBtn" class="primary">📷 Start AR camera</button>
+        <button id="startAddBtn">＋ Add model / picture</button>
+        <p id="startInfo" class="info"></p>
+        <button id="startViewBtn" class="link">View without camera</button>
+      </div>
+    </div>
+
+    <div id="loading" class="loading" hidden><i></i><span>Loading…</span></div>
+    <div id="toast" class="toast"></div>
+
+    <section class="panel">
+      <div id="chips" class="chips"></div>
+      <div class="row main">
+        <button id="prevBtn" class="round" title="Previous">&#9664;</button>
+        <button id="addBtn" class="add">＋ Add</button>
+        <button id="nextBtn" class="round" title="Next">&#9654;</button>
+      </div>
+      <div class="row small arctl">
+        <button id="moveBtn" title="Pick a new spot">📍 Move</button>
+        <button id="turnBtn" title="Turn 30°">↻ Turn</button>
+        <button id="smallerBtn" title="Smaller">−</button>
+        <button id="biggerBtn" title="Bigger">＋</button>
+        <button id="exitArBtn" title="Close the camera">Exit AR</button>
+      </div>
+      <div class="row small">
+        <button id="autoBtn" title="Play all shapes one after another">Auto play</button>
+        <button id="cloudBtn" title="Dissolve into a cloud of dots">Dissolve</button>
+        <button id="settingsBtn">Settings</button>
+      </div>
+
+      <div id="settings" class="settings" hidden>
+        <div id="sliders"></div>
+        <div class="opts">
+          <label>Hologram color <input type="color" id="tint"></label>
+          <label><input type="checkbox" id="pixel"> Square pixels</label>
+          <label><input type="checkbox" id="bloom"> Bloom glow</label>
+          <label><input type="checkbox" id="baseToggle"> Projector base</label>
+          <label>Dot layout
+            <select id="layout">
+              <option value="grid">Front grid (video look)</option>
+              <option value="surface">Full 360°</option>
+            </select>
+          </label>
+          <label>Morph style
+            <select id="order">
+              <option value="random">Swirl</option>
+              <option value="height">Layered</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <input type="file" id="file" multiple hidden
+         accept=".glb,.gltf,.bin,.obj,.png,.jpg,.jpeg,.webp,.gif,.bmp,model/gltf-binary,image/*">
+
+  <noscript>This app needs JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
