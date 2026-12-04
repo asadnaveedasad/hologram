@@ -18,7 +18,18 @@ html, body {
   overscroll-behavior: none;
 }
 
+#camVideo {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  background: #000;
+}
+
 #c {
+  z-index: 1;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -28,6 +39,7 @@ html, body {
 }
 
 #ui {
+  z-index: 2;
   position: fixed;
   inset: 0;
   pointer-events: none;

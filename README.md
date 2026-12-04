@@ -21,7 +21,8 @@ Runs in the phone browser — nothing to install. Works on GitHub Pages.
 
 | Phone | Works? |
 | --- | --- |
-| Android + Chrome + *Google Play Services for AR* (ARCore) | ✅ AR + viewer |
+| Android + Chrome + *Google Play Services for AR* (ARCore) | ✅ full AR (walk around it) |
+| Android phone **without** ARCore | ✅ *Camera mode*: camera + gyroscope — the hologram stays put when you turn the phone (walking is not tracked) |
 | iPhone / iPad (Safari) | Viewer only — Safari does not support WebXR AR yet |
 | Desktop browser | Viewer only (drag & drop files onto the page) |
 
@@ -31,9 +32,9 @@ AR needs **HTTPS** — GitHub Pages gives you that automatically.
 
 1. Go to <https://github.com/new>, name the repository `hologram-ar`, choose **Public**, click **Create repository**.
 2. On the new repository page click **uploading an existing file**.
-3. Unzip `hologram-ar.zip` on your computer and **drag everything inside it** (`index.html`, `style.css`,
-   `manifest.webmanifest`, `icon.svg`, `README.md` and the folders `js`, `models`, `blender`) into the upload box.
-   Click **Commit changes**.
+3. Unzip `hologram-ar.zip` on your computer, open the folder, press **Ctrl + A** to select all files and
+   drag them into the upload box (or click *choose your files* and select them all). There are no folders to
+   upload — every file sits at the top level. Click **Commit changes**.
 4. Open **Settings → Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch **main**,
    folder **/ (root)**, then **Save**.
 5. Wait 1–2 minutes. Your app is live at **`https://YOUR-USERNAME.github.io/hologram-ar/`**.
@@ -41,7 +42,7 @@ AR needs **HTTPS** — GitHub Pages gives you that automatically.
 
 ## Load your own models automatically
 
-Put model files in the `models/` folder of the repository and list them in `models/models.json`:
+(Optional) Create a `models/` folder in the repository, put model files in it and list them in `models/models.json`:
 
 ```json
 [
@@ -64,13 +65,14 @@ You can also open a single model directly: `https://YOUR-USERNAME.github.io/holo
 
 ## Blender add-on
 
-The `blender/` folder has the matching Blender add-on (`hologram_dots_fx.py`) for rendering the same effect
+`hologram_dots_fx.py` is the matching Blender add-on for rendering the same effect
 in Blender (Edit → Preferences → Add-ons → Install from Disk).
 
 ## Tech
 
-Plain HTML + JavaScript modules, [three.js](https://threejs.org) 0.170 loaded from the jsDelivr CDN, WebXR for AR.
-`js/core.js` turns triangles / pixels into dots, `js/shaders.js` draws and morphs them on the GPU, `js/app.js` is the app.
+Plain HTML + JavaScript modules, [three.js](https://threejs.org) 0.170 loaded from the jsDelivr CDN, WebXR for AR,
+camera + DeviceOrientation for phones without ARCore.
+`core.js` turns triangles / pixels into dots, `shaders.js` draws and morphs them on the GPU, `app.js` is the app.
 
 ---
 
@@ -78,10 +80,12 @@ Plain HTML + JavaScript modules, [three.js](https://threejs.org) 0.170 loaded fr
 
 1. <https://github.com/new> खोलें → नाम `hologram-ar` → **Public** → **Create repository**।
 2. **uploading an existing file** पर क्लिक करें।
-3. `hologram-ar.zip` को unzip करें और उसके अंदर की सारी फ़ाइलें और फ़ोल्डर (`js`, `models`, `blender` समेत) upload वाले बॉक्स में खींचकर डालें → **Commit changes**।
+3. `hologram-ar.zip` को unzip करें, फ़ोल्डर खोलें, **Ctrl + A** से सारी फ़ाइलें चुनें और upload वाले बॉक्स में खींचकर डालें (कोई फ़ोल्डर नहीं है, सब फ़ाइलें बाहर ही हैं) → **Commit changes**।
 4. **Settings → Pages** → *Deploy from a branch* → branch **main**, फ़ोल्डर **/ (root)** → **Save**।
 5. 1–2 मिनट बाद ऐप यहाँ खुलेगा: `https://आपका-username.github.io/hologram-ar/`। फ़ोन में Chrome से खोलें।
 
 **AR के लिए:** Android फ़ोन, Chrome, और Play Store से "Google Play Services for AR"। iPhone के Safari में AR अभी नहीं चलता, सिर्फ़ viewer चलेगा।
+
+**ARCore नहीं है तो:** ऐप अपने-आप *Camera mode* में चलेगा — फ़ोन का कैमरा + gyroscope। ज़मीन की तरफ़ फ़ोन करके tap करें, होलोग्राम वहीं रुकेगा और फ़ोन घुमाने पर नहीं हिलेगा (बस चलकर पास जाने पर ARCore जितना पक्का नहीं रहता)।
 
 **AR कैसे चलाएँ:** ऐप खोलते ही **Start AR camera** दबाएँ → कैमरा खुलेगा → फ़ोन धीरे घुमाकर ज़मीन ढूँढें → tap करें। होलोग्राम वहीं **lock** हो जाएगा, फ़ोन घुमाने या चलने पर अपनी जगह से नहीं हिलेगा। दूसरी जगह रखना हो तो **📍 Move**, घुमाना हो तो **↻ Turn**, छोटा-बड़ा करना हो तो **− / ＋**।

@@ -21,6 +21,7 @@
   </script>
 </head>
 <body>
+  <video id="camVideo" playsinline muted autoplay hidden></video>
   <canvas id="c"></canvas>
 
   <!-- everything inside #ui also stays visible in AR (WebXR DOM overlay) -->
@@ -37,7 +38,7 @@
       <div class="card">
         <div class="big-logo"></div>
         <h1>Hologram AR</h1>
-        <p>Opens your camera, then tap the floor to place the hologram. It stays fixed there while you move around.</p>
+        <p id="startText">Opens your camera, then tap the floor to place the hologram. It stays fixed there while you move around.</p>
         <button id="startArBtn" class="primary">📷 Start AR camera</button>
         <button id="startAddBtn">＋ Add model / picture</button>
         <p id="startInfo" class="info"></p>
@@ -96,6 +97,6 @@
          accept=".glb,.gltf,.bin,.obj,.png,.jpg,.jpeg,.webp,.gif,.bmp,model/gltf-binary,image/*">
 
   <noscript>This app needs JavaScript.</noscript>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
