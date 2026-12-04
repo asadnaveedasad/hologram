@@ -293,10 +293,12 @@ body.ar .arctl { display: flex !important; }
 body.ar:not(.placed) #moveBtn,
 body.ar:not(.placed) #turnBtn { opacity: 0.4; pointer-events: none; }
 
-/* in AR keep only the essentials */
-body.ar .row.small #settingsBtn,
+/* in AR keep only the essentials (camera mode keeps Settings for the FOV slider) */
+body.ar:not(.cam) .row.small #settingsBtn,
 body.ar #addBtn,
-body.ar .settings,
+body.ar:not(.cam) .settings,
 body.ar .hint.empty { display: none !important; }
+/* the whole screen takes finger gestures while the camera is on */
+body.ar #ui { pointer-events: auto; touch-action: none; }
 body.ar .panel { background: rgba(2, 10, 16, 0.35); }
 body.ar .ar-btn { display: none; }

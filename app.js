@@ -9,8 +9,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import * as core from './core.js?v=15';
-import { VERT, FRAG } from './shaders.js?v=15';
+import * as core from './core.js?v=16';
+import { VERT, FRAG } from './shaders.js?v=16';
 
 const THREE_VERSION = '0.170.0';
 const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -25,6 +25,7 @@ const S = {
   view: { size: 1.6, height: 0.25 },
   ar: { size: 0.45, height: 0.08 },
   cam: { size: 0.8, height: 0.15 },
+  camFov: 63,                // field of view of the phone camera (camera mode)
   dot: 0.0025,
   pixel: true,
   orig: 0.45,
@@ -262,7 +263,8 @@ function applySettings() {
   U.uGlitchChance.value = S.glitchChance;
   U.uFlicker.value = S.flicker;
   U.uScan.value = S.scan;
-  U.uFloatAmt.value = 0.025 * P.size;
+  U.uFloatAmt.value = ((renderer.xr.isPresenting || camMode) ? 0.004 : 0.025) * P.size;
+  if (camMode && camera.fov !== S.camFov) { camera.fov = S.camFov; camera.updateProjectionMatrix(); }
   const tint = new THREE.Color(S.tint);
   U.uTintA.value.copy(tint);
   U.uTintB.value.copy(tint).lerp(new THREE.Color(1, 1, 1), 0.35);
@@ -716,7 +718,7 @@ function placeAt(hit, pose) {
   reticle.visible = false;
   arState = 'placed';
   document.body.classList.add('placed');
-  $('arHint').textContent = 'Placed & locked. Walk around it! Press Move to place it somewhere else.';
+  $('arHint').textContent = 'Placed & locked. 1 finger: move it. 2 fingers: pinch = size, twist = turn.';
   setTimeout(() => { if (arState === 'placed') $('arHint').hidden = true; }, 3500);
   const token = ++placeToken;
   if (typeof hit.createAnchor === 'function') {
@@ -777,6 +779,32 @@ const _q0 = new THREE.Quaternion();
 const _q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));   // -90deg around X
 const _fp = new THREE.Vector3();
 
+let orientSensor = null;
+let sensorQ = null;
+const _qFix = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);   // Z-up -> Y-up
+
+function startOrientationSensor() {
+  if (!('RelativeOrientationSensor' in window)) return false;
+  try {
+    const sensor = new window.RelativeOrientationSensor({ frequency: 60, referenceFrame: 'screen' });
+    sensor.addEventListener('reading', () => {
+      if (sensor.quaternion) { sensorQ = sensor.quaternion; orientSeen = true; }
+    });
+    sensor.addEventListener('error', (ev) => {
+      console.warn('Orientation sensor error, using deviceorientation', ev.error);
+      sensorQ = null;
+      orientSensor = null;
+      window.addEventListener('deviceorientation', onDeviceOrientation);
+    });
+    sensor.start();
+    orientSensor = sensor;
+    return true;
+  } catch (e) {
+    console.warn('RelativeOrientationSensor not usable', e);
+    return false;
+  }
+}
+
 function onDeviceOrientation(e) {
   if (e.alpha == null && e.beta == null && e.gamma == null) return;
   orient = { a: e.alpha || 0, b: e.beta || 0, g: e.gamma || 0 };
@@ -828,7 +856,7 @@ function placeCam() {
   reticle.visible = false;
   camState = 'placed';
   document.body.classList.add('placed');
-  $('arHint').textContent = 'Placed & locked. Turn the phone - it stays there. Press Move to change the spot.';
+  $('arHint').textContent = 'Placed & locked. 1 finger: move it. 2 fingers: pinch = size, twist = turn.';
   setTimeout(() => { if (camState === 'placed') $('arHint').hidden = true; }, 3500);
 }
 
@@ -856,8 +884,9 @@ async function startCameraMode() {
   camVideo.srcObject = camStream;
   camVideo.hidden = false;
   try { await camVideo.play(); } catch (e) { /* autoplay with muted+playsinline normally works */ }
-  window.addEventListener('deviceorientation', onDeviceOrientation);
+  if (!startOrientationSensor()) window.addEventListener('deviceorientation', onDeviceOrientation);
   camMode = true;
+  sensorQ = null;
   orient = null;
   orientSeen = false;
   $('start').hidden = true;
@@ -866,7 +895,7 @@ async function startCameraMode() {
   renderer.setClearColor(0x000000, 0);
   grid.visible = false;
   controls.enabled = false;
-  camera.fov = 63;
+  camera.fov = S.camFov;
   camera.position.set(0, EYE, 0);
   camera.quaternion.identity();
   camera.updateProjectionMatrix();
@@ -881,6 +910,9 @@ async function startCameraMode() {
 
 function stopCameraMode() {
   window.removeEventListener('deviceorientation', onDeviceOrientation);
+  if (orientSensor) { try { orientSensor.stop(); } catch (e) { /* ignore */ } }
+  orientSensor = null;
+  sensorQ = null;
   if (camStream) camStream.getTracks().forEach((t) => t.stop());
   camStream = null;
   camVideo.srcObject = null;
@@ -907,7 +939,88 @@ function stopCameraMode() {
   onResize();
 }
 
-canvas.addEventListener('click', () => { if (camMode && camState === 'scan') placeCam(); });
+// ---- touch gestures (camera mode and AR): pinch = bigger/smaller, two-finger twist or
+//      one-finger drag = turn. Taps on the buttons are ignored here.
+const touchPts = new Map();
+let gesture = null;
+let gestureMoved = false;
+const onControls = (e) => !!(e.target && e.target.closest && e.target.closest('.panel, header, .start'));
+const gestureActive = () => camMode || renderer.xr.isPresenting;
+const ptsArr = () => [...touchPts.values()];
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const ang2 = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+const _ray = new THREE.Raycaster();
+const _ndc = new THREE.Vector2();
+const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+/** point on the floor (at the hologram's base height) under a finger, or null */
+function floorUnderFinger(pt, out) {
+  let cam = camera;
+  if (renderer.xr.isPresenting) {
+    const xc = renderer.xr.getCamera();
+    cam = (xc.cameras && xc.cameras.length) ? xc.cameras[0] : xc;
+  }
+  _ndc.set((pt.x / window.innerWidth) * 2 - 1, -(pt.y / window.innerHeight) * 2 + 1);
+  _ray.setFromCamera(_ndc, cam);
+  _plane.constant = -holo.group.position.y;
+  return _ray.ray.intersectPlane(_plane, out);
+}
+
+function beginGesture() {
+  const pts = ptsArr();
+  if (pts.length >= 2) {
+    gesture = { type: 'pinch', d0: Math.max(dist2(pts[0], pts[1]), 1), a0: ang2(pts[0], pts[1]), size0: prof().size, yaw0: yaw };
+  } else if (pts.length === 1) {
+    const start = floorUnderFinger(pts[0], new THREE.Vector3());
+    gesture = { type: 'drag', x0: pts[0].x, y0: pts[0].y,
+      offset: start ? holo.group.position.clone().sub(start) : null };
+  } else gesture = null;
+}
+
+window.addEventListener('pointerdown', (e) => {
+  if (!gestureActive() || onControls(e)) return;
+  if (touchPts.size === 0) gestureMoved = false;
+  touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  beginGesture();
+});
+window.addEventListener('pointermove', (e) => {
+  if (!touchPts.has(e.pointerId) || !gesture) return;
+  touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const pts = ptsArr();
+  const placed = camMode ? camState === 'placed' : arState === 'placed';
+  if (gesture.type === 'pinch' && pts.length >= 2) {
+    gestureMoved = true;
+    const P = prof();
+    P.size = Math.min(5, Math.max(0.05, gesture.size0 * dist2(pts[0], pts[1]) / gesture.d0));
+    if (placed) {
+      yaw = gesture.yaw0 - (ang2(pts[0], pts[1]) - gesture.a0);
+      holo.group.rotation.set(0, yaw, 0);
+    }
+    applySettings();
+  } else if (gesture.type === 'drag' && pts.length === 1 && placed && gesture.offset) {
+    // one finger: slide the hologram over the floor
+    if (Math.hypot(pts[0].x - gesture.x0, pts[0].y - gesture.y0) > 10) gestureMoved = true;
+    if (gestureMoved) {
+      const p = floorUnderFinger(pts[0], new THREE.Vector3());
+      if (p && p.distanceTo(camera.getWorldPosition(new THREE.Vector3())) < 12) {
+        if (anchor) { try { anchor.delete(); } catch (err) { /* ignore */ } anchor = null; }
+        holo.group.position.set(p.x + gesture.offset.x, holo.group.position.y, p.z + gesture.offset.z);
+      }
+    }
+  }
+});
+const endPointer = (e) => {
+  if (!touchPts.has(e.pointerId)) return;
+  touchPts.delete(e.pointerId);
+  beginGesture();
+  if (touchPts.size === 0) syncSliders();
+};
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
+
+window.addEventListener('click', (e) => {
+  if (camMode && camState === 'scan' && !onControls(e) && !gestureMoved) placeCam();
+});
 
 /** best camera experience this phone can do: ARCore (WebXR) or camera + gyroscope */
 async function startCamera() {
@@ -958,9 +1071,12 @@ renderer.setAnimationLoop((time, frame) => {
     U.uSRGB.value = 1;
     renderer.render(scene, camera);
   } else if (camMode) {
-    if (orient) {
+    if (sensorQ) {
+      camTargetQ.fromArray(sensorQ).premultiply(_qFix);      // fused gyro: smooth, little lag
+      camera.quaternion.slerp(camTargetQ, 0.85);
+    } else if (orient) {
       orientationQuaternion(camTargetQ);
-      camera.quaternion.slerp(camTargetQ, 0.35);          // smooth out sensor jitter
+      camera.quaternion.slerp(camTargetQ, 0.5);
     }
     camera.updateMatrixWorld();
     if (camState === 'scan') {
@@ -1011,6 +1127,7 @@ const SLIDERS = [
   { key: 'glitch', label: 'Glitch', min: 0, max: 0.15, step: 0.005 },
   { key: 'flicker', label: 'Flicker', min: 0, max: 1, step: 0.01 },
   { key: 'hold', label: 'Auto: seconds per shape', min: 0.5, max: 15, step: 0.5 },
+  { key: 'camFov', label: 'Camera FOV (if it slides when turning)', min: 35, max: 95, step: 1 },
 ];
 
 function buildSettings() {
