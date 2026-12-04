@@ -41,8 +41,10 @@
         <p id="startText">Opens your camera, then tap the floor to place the hologram. It stays fixed there while you move around.</p>
         <button id="startArBtn" class="primary">📷 Start AR camera</button>
         <button id="startAddBtn">＋ Add model / picture</button>
+        <button id="startCamOnlyBtn" hidden>📷 Camera mode (phones without ARCore)</button>
         <p id="startInfo" class="info"></p>
         <button id="startViewBtn" class="link">View without camera</button>
+        <p class="ver">version 1.5</p>
       </div>
     </div>
 
@@ -97,6 +99,6 @@
          accept=".glb,.gltf,.bin,.obj,.png,.jpg,.jpeg,.webp,.gif,.bmp,model/gltf-binary,image/*">
 
   <noscript>This app needs JavaScript.</noscript>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=15"></script>
 </body>
 </html>

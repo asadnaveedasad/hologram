@@ -273,6 +273,7 @@ button.on, button:hover { border-color: var(--cyan); box-shadow: 0 0 12px var(--
 }
 .start h1 { margin: 4px 0 0; font-size: 24px; letter-spacing: 0.05em; text-shadow: 0 0 14px var(--cyan); }
 .start p { margin: 0 0 6px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.start .ver { font-size: 11px; color: var(--muted); margin: 0; opacity: 0.7; }
 .start .info { font-size: 13px; color: var(--text); min-height: 1.2em; }
 .start button { padding: 13px; font-size: 16px; }
 .start .primary { font-weight: 800; font-size: 18px; border-color: var(--cyan); box-shadow: 0 0 18px var(--cyan-dim); }

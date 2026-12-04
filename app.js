@@ -9,8 +9,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import * as core from './core.js';
-import { VERT, FRAG } from './shaders.js';
+import * as core from './core.js?v=15';
+import { VERT, FRAG } from './shaders.js?v=15';
 
 const THREE_VERSION = '0.170.0';
 const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -31,7 +31,7 @@ const S = {
   detail: 0.9,
   contrast: 1.6,
   shading: 0.8,
-  glow: 1.1,
+  glow: 0.95,
   white: 0.6,
   spin: 0.0,
   scatter: 0.25,
@@ -102,7 +102,7 @@ scene.add(grid);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.1, 0.55, 0.12);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.75, 0.45, 0.2);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -637,6 +637,8 @@ let placeToken = 0;
 let yaw = 0;
 
 async function arSupported() {
+  // remembered: this phone said "AR supported" before but could not start it (no ARCore)
+  try { if (localStorage.getItem('hg-noar') === '1') return false; } catch (e) { /* ignore */ }
   try { return !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); }
   catch (e) { return false; }
 }
@@ -689,6 +691,15 @@ async function startAR() {
     session.addEventListener('end', endAR);
   } catch (e) {
     console.error(e);
+    // Phones without ARCore often claim AR support and then fail here
+    // ("The specified session configuration is not supported").
+    // Remember it and switch to camera + gyroscope mode instead.
+    try { localStorage.setItem('hg-noar', '1'); } catch (err) { /* ignore */ }
+    $('startArBtn').textContent = '📷 Start camera';
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      toast('ARCore is not available on this phone - using camera mode instead.', 4000);
+      return startCameraMode();
+    }
     toast('Could not start AR: ' + (e.message || e), 6000);
   }
 }
@@ -834,7 +845,12 @@ async function startCameraMode() {
     });
   } catch (e) {
     console.error(e);
-    toast('Please allow the camera: ' + (e.message || e), 6000);
+    const why = e && e.name === 'NotAllowedError'
+      ? 'Camera permission is blocked. Chrome menu > Settings > Site settings > Camera > allow this site.'
+      : 'Camera could not start: ' + (e.name || '') + ' ' + (e.message || e);
+    toast(why, 10000);
+    $('start').hidden = false;
+    $('startInfo').textContent = why;
     return;
   }
   camVideo.srcObject = camStream;
@@ -1076,6 +1092,7 @@ $('exitArBtn').addEventListener('click', () => {
 $('startArBtn').addEventListener('click', () => startCamera());
 $('startAddBtn').addEventListener('click', () => fileInput.click());
 $('startViewBtn').addEventListener('click', () => { $('start').hidden = true; });
+$('startCamOnlyBtn').addEventListener('click', () => { if (!camMode) startCameraMode(); });
 function updateStartInfo() {
   const real = shapes.filter((x) => !x.demo).length;
   $('startInfo').textContent = real
@@ -1097,6 +1114,7 @@ window.addEventListener('keydown', (e) => {
   if (arOK || (IS_MOBILE && camOK)) {
     $('arBtn').classList.add('ready');
     $('start').hidden = false;            // phone: show the "Start camera" screen
+    if (arOK && camOK) $('startCamOnlyBtn').hidden = false;   // in case ARCore fails
     if (!arOK) {
       $('startArBtn').textContent = '📷 Start camera';
       $('startText').textContent = 'Opens your camera. Point at the floor and tap to place the hologram - ' +
