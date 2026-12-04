@@ -637,8 +637,6 @@ let placeToken = 0;
 let yaw = 0;
 
 async function arSupported() {
-  // remembered: this phone said "AR supported" before but could not start it (no ARCore)
-  try { if (localStorage.getItem('hg-noar') === '1') return false; } catch (e) { /* ignore */ }
   try { return !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); }
   catch (e) { return false; }
 }
@@ -691,15 +689,6 @@ async function startAR() {
     session.addEventListener('end', endAR);
   } catch (e) {
     console.error(e);
-    // Phones without ARCore often claim AR support and then fail here
-    // ("The specified session configuration is not supported").
-    // Remember it and switch to camera + gyroscope mode instead.
-    try { localStorage.setItem('hg-noar', '1'); } catch (err) { /* ignore */ }
-    $('startArBtn').textContent = '📷 Start camera';
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      toast('ARCore is not available on this phone - using camera mode instead.', 4000);
-      return startCameraMode();
-    }
     toast('Could not start AR: ' + (e.message || e), 6000);
   }
 }
